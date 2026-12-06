@@ -61,6 +61,27 @@ router.put('/:id', wrap(async (req, res) => {
   res.json(r.rows[0]);
 }));
 
+// PATCH /api/vitimas/:id/consentimento  -> ativa (concedido:true) ou revoga (concedido:false)
+router.patch('/:id/consentimento', wrap(async (req, res) => {
+  const conceder = req.body.concedido !== false;
+  // revoga qualquer consentimento ativo atual
+  await query(
+    `UPDATE consentimentos SET revogado_em = now()
+     WHERE vitima_id = $1 AND revogado_em IS NULL`,
+    [req.params.id]
+  );
+  // se for conceder, cria um novo registro ativo
+  if (conceder) {
+    await query(
+      `INSERT INTO consentimentos (vitima_id, concedido, forma, registrado_por)
+       VALUES ($1, TRUE, 'registrado no sistema', $2)`,
+      [req.params.id, req.usuario.id]
+    );
+  }
+  await registrar(req, 'editar', 'vitima', req.params.id);
+  res.json({ ok: true, consentimento: conceder });
+}));
+
 // DELETE /api/vitimas/:id  (soft delete)
 router.delete('/:id', wrap(async (req, res) => {
   const r = await query(

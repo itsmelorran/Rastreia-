@@ -258,8 +258,7 @@ RENDER.vitimas = async function () {
     <tbody id="tbody">${rows.map(v => `<tr data-s="${esc(v.nome + ' ' + (v.cpf || ''))}">
       <td><div class="person"><span class="ini p-${v.consentimento ? 'ok' : 'mut'}">${iniciais(v.nome)}</span>${esc(v.nome)}</div></td>
       <td style="color:var(--muted)">${esc(v.cpf || '—')}</td>
-      <td><span class="pill ${v.consentimento ? 'p-ok' : 'p-mut'}">${v.consentimento ? 'ativo' : 'pendente'}</span></td>
-      <td>${v.tem_dispositivo ? `<span class="st" style="color:${v.dispositivo_online ? 'var(--ok)' : 'var(--faint)'}"><span class="dot" style="background:${v.dispositivo_online ? 'var(--ok)' : 'var(--faint)'}"></span>${v.dispositivo_online ? 'online' : 'offline'}</span>` : '<span style="color:var(--faint);font-size:12px">sem vínculo</span>'}</td>
+      <td><button class="pill ${v.consentimento ? 'p-ok' : 'p-mut'}" style="cursor:pointer;border:none;font:inherit" title="Clique para ${v.consentimento ? 'revogar' : 'ativar'}" onclick="toggleConsent(${v.id},${v.consentimento})">${v.consentimento ? 'ativo' : 'pendente'}</button></td>      <td>${v.tem_dispositivo ? `<span class="st" style="color:${v.dispositivo_online ? 'var(--ok)' : 'var(--faint)'}"><span class="dot" style="background:${v.dispositivo_online ? 'var(--ok)' : 'var(--faint)'}"></span>${v.dispositivo_online ? 'online' : 'offline'}</span>` : '<span style="color:var(--faint);font-size:12px">sem vínculo</span>'}</td>
       <td><button class="rowbtn" onclick="formVitima(${v.id})" title="Editar"><span class="material-symbols-outlined" style="font-size:18px">edit</span></button><button class="rowbtn del" onclick="delVitima(${v.id},'${esc(v.nome)}')" title="Excluir"><span class="material-symbols-outlined" style="font-size:18px">delete</span></button></td>
     </tr>`).join('') || '<tr><td colspan="5"><div class="empty">Nenhuma vítima cadastrada.</div></td></tr>'}</tbody></table></div>`;
 };
@@ -434,6 +433,14 @@ async function formVitima(id) {
   };
 }
 async function delVitima(id, nome) {
+  async function toggleConsent(id, ativo) {
+  if (ativo && !await confirmBox('Revogar o consentimento de rastreio desta vítima?')) return;
+  try {
+    await api('/vitimas/' + id + '/consentimento', { method: 'PATCH', body: { concedido: !ativo } });
+    toast(ativo ? 'Consentimento revogado' : 'Consentimento ativado');
+    showView('vitimas');
+  } catch (e) { toast(e.message, true); }
+}
   if (!await confirmBox(`Excluir a vítima "${nome}"? A exclusão é lógica e fica registrada na auditoria.`)) return;
   try { await api('/vitimas/' + id, { method: 'DELETE' }); toast('Vítima excluída'); showView('vitimas'); } catch (e) { toast(e.message, true); }
 }
@@ -611,3 +618,13 @@ function confirmBox(msg) {
 
 /* ---------- boot ---------- */
 if (App.token) enterApp(); else { $('#login').hidden = false; }
+
+
+async function toggleConsent(id, ativo) {
+  if (ativo && !await confirmBox('Revogar o consentimento de rastreio desta vítima?')) return;
+  try {
+    await api('/vitimas/' + id + '/consentimento', { method: 'PATCH', body: { concedido: !ativo } });
+    toast(ativo ? 'Consentimento revogado' : 'Consentimento ativado');
+    showView('vitimas');
+  } catch (e) { toast(e.message, true); }
+}
